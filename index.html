@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Choisir ma date d'intervention</title>
+    <style>
+      body { font-family: -apple-system, sans-serif; background: #F0EDE4; color: #1A1C18; margin: 0; padding: 24px; }
+      .card { background: #fff; border-radius: 12px; padding: 24px; max-width: 480px; margin: 0 auto; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+      h1 { color: #4A5240; font-size: 20px; margin-top: 0; }
+      p { color: #6B7355; line-height: 1.5; }
+      .day { display: flex; align-items: center; justify-content: space-between; border: 1px solid #C4B99A; border-radius: 8px; padding: 12px 16px; margin-bottom: 10px; }
+      .day-label { font-weight: 600; text-transform: capitalize; }
+      .slot-buttons { display: flex; gap: 8px; }
+      button { background: #6B7355; color: #fff; border: none; border-radius: 6px; padding: 10px 16px; font-weight: 600; font-size: 14px; cursor: pointer; }
+      button:hover { background: #4A5240; }
+      button:disabled { opacity: 0.6; cursor: default; }
+    </style>
+  </head>
+  <body>
+    <div class="card" id="app">
+      <p>Chargement...</p>
+    </div>
+    <script>
+      const FUNCTION_URL = 'https://awlxtylhrrzolddvwmeu.supabase.co/functions/v1/choose-date';
+      const app = document.getElementById('app');
+      const params = new URLSearchParams(window.location.search);
+      const chantierId = params.get('chantier_id');
+
+      function render(html) {
+        app.innerHTML = html;
+      }
+
+      function renderError(message) {
+        render(`<h1>Lien invalide</h1><p>${message}</p>`);
+      }
+
+      async function submitChoice(scheduledDate, slot) {
+        render('<p>Enregistrement en cours...</p>');
+        try {
+          const res = await fetch(FUNCTION_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chantier_id: chantierId, scheduled_date: scheduledDate, slot }),
+          });
+          const data = await res.json();
+          if (!res.ok || data.error) {
+            renderError(data.error || 'Une erreur est survenue.');
+            return;
+          }
+          render(`<h1>Merci ${data.client_name} !</h1>
+            <p>Ton intervention est confirmée pour le <strong>${data.date_label}</strong>
+            (${data.slot === 'afternoon' ? 'après-midi' : 'matin'}).</p>
+            <p>L'équipe interviendra à l'adresse : ${data.address}.</p>`);
+        } catch (e) {
+          renderError("Impossible de contacter le serveur. Vérifie ta connexion et réessaie.");
+        }
+      }
+
+      async function init() {
+        if (!chantierId) {
+          renderError('Paramètre manquant.');
+          return;
+        }
+
+        try {
+          const res = await fetch(`${FUNCTION_URL}?chantier_id=${encodeURIComponent(chantierId)}`);
+          const data = await res.json();
+
+          if (!res.ok || data.error) {
+            renderError(data.error || 'Une erreur est survenue.');
+            return;
+          }
+
+          if (data.cancelled) {
+            render(`<h1>Intervention annulée</h1><p>Contacte directement l'entreprise pour plus d'informations.</p>`);
+            return;
+          }
+
+          const rows = data.dates
+            .map(
+              (d) => `<div class="day">
+                <span class="day-label">${d.label}</span>
+                <div class="slot-buttons">
+                  <button type="button" data-date="${d.iso}" data-slot="morning">Matin</button>
+                  <button type="button" data-date="${d.iso}" data-slot="afternoon">Après-midi</button>
+                </div>
+              </div>`
+            )
+            .join('\n');
+
+          render(`<h1>Bonjour ${data.client_name}</h1>
+            <p>Choisis le jour et le créneau qui te convient pour l'intervention au ${data.address}.</p>
+            ${rows}`);
+
+          app.querySelectorAll('button[data-date]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              app.querySelectorAll('button').forEach((b) => (b.disabled = true));
+              submitChoice(btn.getAttribute('data-date'), btn.getAttribute('data-slot'));
+            });
+          });
+        } catch (e) {
+          renderError('Impossible de contacter le serveur. Vérifie ta connexion et réessaie.');
+        }
+      }
+
+      init();
+    </script>
+  </body>
+</html>
