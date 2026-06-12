@@ -11,7 +11,6 @@
       p { color: #6B7355; line-height: 1.5; }
       .day { display: flex; align-items: center; justify-content: space-between; border: 1px solid #C4B99A; border-radius: 8px; padding: 12px 16px; margin-bottom: 10px; }
       .day-label { font-weight: 600; text-transform: capitalize; }
-      .slot-buttons { display: flex; gap: 8px; }
       button { background: #6B7355; color: #fff; border: none; border-radius: 6px; padding: 10px 16px; font-weight: 600; font-size: 14px; cursor: pointer; }
       button:hover { background: #4A5240; }
       button:disabled { opacity: 0.6; cursor: default; }
@@ -35,13 +34,13 @@
         render(`<h1>Lien invalide</h1><p>${message}</p>`);
       }
 
-      async function submitChoice(scheduledDate, slot) {
+      async function submitChoice(scheduledDate) {
         render('<p>Enregistrement en cours...</p>');
         try {
           const res = await fetch(FUNCTION_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ chantier_id: chantierId, scheduled_date: scheduledDate, slot }),
+            body: JSON.stringify({ chantier_id: chantierId, scheduled_date: scheduledDate }),
           });
           const data = await res.json();
           if (!res.ok || data.error) {
@@ -49,9 +48,8 @@
             return;
           }
           render(`<h1>Merci ${data.client_name} !</h1>
-            <p>Ton intervention est confirmée pour le <strong>${data.date_label}</strong>
-            (${data.slot === 'afternoon' ? 'après-midi' : 'matin'}).</p>
-            <p>L'équipe interviendra à l'adresse : ${data.address}.</p>`);
+            <p>Ta demande d'intervention pour le <strong>${data.date_label}</strong> a bien été enregistrée.</p>
+            <p>Notre équipe te confirmera prochainement l'horaire précis pour l'intervention à l'adresse : ${data.address}.</p>`);
         } catch (e) {
           renderError("Impossible de contacter le serveur. Vérifie ta connexion et réessaie.");
         }
@@ -81,22 +79,19 @@
             .map(
               (d) => `<div class="day">
                 <span class="day-label">${d.label}</span>
-                <div class="slot-buttons">
-                  <button type="button" data-date="${d.iso}" data-slot="morning">Matin</button>
-                  <button type="button" data-date="${d.iso}" data-slot="afternoon">Après-midi</button>
-                </div>
+                <button type="button" data-date="${d.iso}">Choisir ce jour</button>
               </div>`
             )
             .join('\n');
 
           render(`<h1>Bonjour ${data.client_name}</h1>
-            <p>Choisis le jour et le créneau qui te convient pour l'intervention au ${data.address}.</p>
+            <p>Choisis le jour qui te convient pour l'intervention au ${data.address}. Notre équipe te confirmera ensuite l'horaire précis.</p>
             ${rows}`);
 
           app.querySelectorAll('button[data-date]').forEach((btn) => {
             btn.addEventListener('click', () => {
               app.querySelectorAll('button').forEach((b) => (b.disabled = true));
-              submitChoice(btn.getAttribute('data-date'), btn.getAttribute('data-slot'));
+              submitChoice(btn.getAttribute('data-date'));
             });
           });
         } catch (e) {
