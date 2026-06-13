@@ -47,8 +47,11 @@
             renderError(data.error || 'Une erreur est survenue.');
             return;
           }
+          const periodLabel = data.end_date_label
+            ? `du <strong>${data.date_label}</strong> au <strong>${data.end_date_label}</strong>`
+            : `le <strong>${data.date_label}</strong>`;
           render(`<h1>Merci ${data.client_name} !</h1>
-            <p>Ta demande d'intervention pour le <strong>${data.date_label}</strong> a bien été enregistrée.</p>
+            <p>Ta demande d'intervention ${periodLabel} a bien été enregistrée.</p>
             <p>Notre équipe te confirmera prochainement l'horaire précis pour l'intervention à l'adresse : ${data.address}.</p>`);
         } catch (e) {
           renderError("Impossible de contacter le serveur. Vérifie ta connexion et réessaie.");
@@ -76,16 +79,22 @@
           }
 
           const rows = data.dates
-            .map(
-              (d) => `<div class="day">
-                <span class="day-label">${d.label}</span>
-                <button type="button" data-date="${d.iso}">Choisir ce jour</button>
-              </div>`
-            )
+            .map((d) => {
+              const label = d.end_label ? `Du ${d.label} au ${d.end_label}` : d.label;
+              return `<div class="day">
+                <span class="day-label">${label}</span>
+                <button type="button" data-date="${d.iso}">Choisir</button>
+              </div>`;
+            })
             .join('\n');
 
+          const intro =
+            data.duration_days > 1
+              ? `Cette intervention dure ${data.duration_days} jours consécutifs. Choisis le jour de début qui te convient pour l'intervention au ${data.address}. Notre équipe te confirmera ensuite l'horaire précis.`
+              : `Choisis le jour qui te convient pour l'intervention au ${data.address}. Notre équipe te confirmera ensuite l'horaire précis.`;
+
           render(`<h1>Bonjour ${data.client_name}</h1>
-            <p>Choisis le jour qui te convient pour l'intervention au ${data.address}. Notre équipe te confirmera ensuite l'horaire précis.</p>
+            <p>${intro}</p>
             ${rows}`);
 
           app.querySelectorAll('button[data-date]').forEach((btn) => {
